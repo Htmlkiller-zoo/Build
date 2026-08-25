@@ -1,0 +1,62 @@
+name: Build Flutter APK from TXT Parts
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Recombine TXT to ZIP and Extract
+        run: |
+          echo "Mencari file pecahan txt..."
+          ls -la
+          
+          # Gabungin file txt berurutan jadi satu file zip utuh
+          cat project*.txt > combined.zip
+          
+          # Ekstrak file zip-nya
+          mkdir -p project_extracted
+          unzip -o combined.zip -d project_extracted
+          
+          echo "Isi folder hasil ekstrak:"
+          ls -la project_extracted
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.x'
+          channel: 'stable'
+
+      - name: Install dependencies & Build APK
+        run: |
+          # Cari folder project Flutter secara otomatis berdasarkan letak pubspec.yaml
+          PROJECT_DIR=$(find project_extracted -name "pubspec.yaml" -exec dirname {} \; | head -n 1)
+          
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Error: pubspec.yaml tidak ditemukan!"
+            exit 1
+          fi
+          
+          echo "Project ditemukan di: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apk
+          path: |
+            **/build/app/outputs/flutter-apk/app-release.apk
